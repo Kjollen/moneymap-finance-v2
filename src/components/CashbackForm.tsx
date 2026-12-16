@@ -1,16 +1,17 @@
 import { useState, useEffect } from 'react';
-import PocketBase from 'pocketbase';
-import { Cashback, BANKS, getMonthKey, formatMonth } from '../lib/cashbacks';
+import pb from '../lib/pocketbase';
+import { useAuth } from '../contexts/AuthContext';
+import { Cashback, BANKS } from '../lib/cashbacks';
 
 interface Props {
-  pb: PocketBase;
-  cashback?: Cashback | null; // если есть — редактирование, иначе — создание
+  cashback?: Cashback | null;
   currentMonth: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSaved }: Props) {
+export default function CashbackForm({ cashback, currentMonth, onClose, onSaved }: Props) {
+  const { user } = useAuth();
   const [bank, setBank] = useState(cashback?.bank ?? BANKS[0].name);
   const [month, setMonth] = useState(cashback?.month ?? currentMonth);
   const [categories, setCategories] = useState(cashback?.categories ?? '');
@@ -46,7 +47,7 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
       if (isEdit && cashback) {
         await pb.collection('cashbacks').update(cashback.id, data);
       } else {
-        await pb.collection('cashbacks').create({ ...data, user: pb.authStore.model?.id });
+        await pb.collection('cashbacks').create({ ...data, user: user?.id });
       }
       onSaved();
     } catch (err: any) {
@@ -65,9 +66,7 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
           <h2 className="text-lg font-semibold text-gray-900">
             {isEdit ? 'Редактировать кэшбэк' : 'Новый кэшбэк'}
           </h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500 text-xl">
-            ×
-          </button>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500 text-xl">×</button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
@@ -75,13 +74,12 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
             <div className="bg-red-50 text-red-700 text-sm rounded-lg px-3 py-2">{error}</div>
           )}
 
-          {/* Банк */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Банк</label>
             <select
               value={bank}
               onChange={e => setBank(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               {BANKS.map(b => (
                 <option key={b.name} value={b.name}>{b.icon} {b.name}</option>
@@ -89,18 +87,16 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
             </select>
           </div>
 
-          {/* Месяц */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Месяц</label>
             <input
               type="month"
               value={month}
               onChange={e => setMonth(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
-          {/* Ставка + Максимум */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Ставка, %</label>
@@ -110,7 +106,7 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
                 value={rate}
                 onChange={e => setRate(e.target.value)}
                 placeholder="5"
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
             <div>
@@ -121,12 +117,11 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
                 value={maxBonus}
                 onChange={e => setMaxBonus(e.target.value)}
                 placeholder="1000"
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
 
-          {/* Категории */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Категории <span className="text-gray-400 font-normal">(через запятую)</span>
@@ -136,11 +131,10 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
               value={categories}
               onChange={e => setCategories(e.target.value)}
               placeholder="Аптеки, Такси, Детские товары"
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-500"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
-          {/* Условия */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Условия <span className="text-gray-400 font-normal">(необязательно)</span>
@@ -150,11 +144,10 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
               onChange={e => setConditions(e.target.value)}
               placeholder="Только через приложение, до 15 числа..."
               rows={2}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
             />
           </div>
 
-          {/* Кнопки */}
           <div className="flex gap-2 pt-2">
             <button
               type="button"
@@ -166,7 +159,7 @@ export default function CashbackForm({ pb, cashback, currentMonth, onClose, onSa
             <button
               type="submit"
               disabled={loading || !categories.trim() || !rate}
-              className="flex-1 rounded-xl bg-violet-600 py-2.5 font-medium text-white hover:bg-violet-700 transition disabled:opacity-50"
+              className="flex-1 rounded-xl bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-700 transition disabled:opacity-50"
             >
               {loading ? 'Сохранение...' : 'Сохранить'}
             </button>
