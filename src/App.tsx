@@ -8,18 +8,20 @@ import CategoriesPage from './components/CategoriesPage';
 import TransactionsPage from './components/TransactionsPage';
 import BudgetPage from './components/BudgetPage';
 import AnalyticsPage from './components/AnalyticsPage';
+import CashbacksTab from './components/CashbacksTab';
 import {
-  LayoutDashboard, CreditCard, Tag, ArrowUpDown,
-  LogOut, Wallet, Menu, X, Target, BarChart3
+LayoutDashboard, CreditCard, Tag, ArrowUpDown,
+LogOut, Wallet, Menu, X, Target, BarChart3, BadgePercent
 } from 'lucide-react';
 
-type Page = 'dashboard' | 'cards' | 'credits' | 'categories' | 'transactions' | 'budget' | 'analytics';
+type Page = 'dashboard' | 'cards' | 'credits' | 'categories' | 'cashbacks' | 'transactions' | 'budget' | 'analytics';
 
 const navItems: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: 'dashboard', label: 'Главная', icon: <LayoutDashboard className="w-5 h-5" /> },
   { id: 'cards', label: 'Карты', icon: <CreditCard className="w-5 h-5" /> },
   { id: 'credits', label: 'Кредиты', icon: <CreditCard className="w-5 h-5" /> },
   { id: 'categories', label: 'Категории', icon: <Tag className="w-5 h-5" /> },
+  { id: 'cashbacks', label: 'Кэшбэки', icon: <BadgePercent className="w-5 h-5" /> },
   { id: 'transactions', label: 'Операции', icon: <ArrowUpDown className="w-5 h-5" /> },
   { id: 'budget', label: 'Бюджет', icon: <Target className="w-5 h-5" /> },
   { id: 'analytics', label: 'Аналитика', icon: <BarChart3 className="w-5 h-5" /> },
@@ -77,6 +79,7 @@ function AppContent() {
       case 'cards': return <CardsPage />;
       case 'credits': return <CreditsPage />;
       case 'categories': return <CategoriesPage />;
+      case 'cashbacks': return <CashbacksTab />;
       case 'transactions': return <TransactionsPage />;
       case 'budget': return <BudgetPage />;
       case 'analytics': return <AnalyticsPage />;
