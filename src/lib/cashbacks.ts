@@ -15,10 +15,16 @@ export interface Cashback {
   updated: string;
 }
 
+export interface CashbackPrefs {
+  id: string;
+  my_categories: string; // "Аптеки, Такси"
+  user: string;
+}
+
 export interface BankConfig {
   name: string;
   icon: string;
-  color: string; // фирменный цвет
+  color: string;
 }
 
 // === Константы ===
@@ -36,6 +42,15 @@ export const BANK_MAP: Record<string, BankConfig> = BANKS.reduce(
   {} as Record<string, BankConfig>
 );
 
+// Популярные категории кэшбэка — для модалки «Мои категории»
+export const POPULAR_CASHBACK_CATEGORIES: string[] = [
+  'Аптеки', 'Такси', 'Супермаркеты', 'Рестораны и кафе',
+  'АЗС', 'Детские товары', 'Красота и здоровье', 'Одежда и обувь',
+  'Развлечения', 'Подписки', 'ЖКХ', 'Общественный транспорт',
+  'Товары для дома', 'Спорт', 'Зоотовары', 'Путешествия',
+  'Электроника', 'Фастфуд', 'Кофейни', 'Книги',
+];
+
 // === Утилиты ===
 
 export function getMonthKey(date: Date): string {
@@ -48,29 +63,35 @@ export function formatMonth(key: string): string {
   const [y, m] = key.split('-');
   const months = [
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
   ];
   return `${months[parseInt(m, 10) - 1]} ${y}`;
 }
 
 export function shiftMonth(key: string, delta: number): string {
   const [y, m] = key.split('-').map(Number);
-  const date = new Date(y, m - 1 + delta, 1);
-  return getMonthKey(date);
+  return getMonthKey(new Date(y, m - 1 + delta, 1));
 }
 
 export function parseCategories(raw: string): string[] {
-  return raw
-    .split(',')
-    .map(c => c.trim())
-    .filter(c => c.length > 0);
+  return raw.split(',').map(c => c.trim()).filter(c => c.length > 0);
 }
 
 export function normalizeCategory(cat: string): string {
   return cat.trim().toLowerCase();
 }
 
-// === PocketBase клиент ===
+// Возвращает множество нормализованных «моих» категорий
+export function getMyCategoriesSet(myCategoriesRaw: string): Set<string> {
+  return new Set(parseCategories(myCategoriesRaw).map(normalizeCategory));
+}
+
+// Есть ли в списке категорий кэшбэка совпадение с «моими»
+export function hasMyCategory(categories: string[], mySet: Set<string>): boolean {
+  return categories.some(c => mySet.has(normalizeCategory(c)));
+}
+
+// === PocketBase: кэшбэки ===
 
 export function getCashbacks(pb: PocketBase, month: string): Promise<Cashback[]> {
   return pb.collection('cashbacks').getFullList<Cashback>({
@@ -106,4 +127,40 @@ export function updateCashback(
 
 export function deleteCashback(pb: PocketBase, id: string): Promise<void> {
   return pb.collection('cashbacks').delete(id);
+}
+
+// === PocketBase: настройки «моих категорий» ===
+
+// Одна запись на пользователя; если нет — создаём при первом сохранении
+export async function getMyCategories(pb: PocketBase): Promise<string> {
+  const userId = pb.authStore.model?.id;
+  if (!userId) return '';
+  try {
+    const rec = await pb.collection('cashback_prefs').getFirstListItem<CashbackPrefs>(
+      `user = "${userId}"`
+    );
+    return rec.my_categories || '';
+  } catch {
+    return ''; // записи ещё нет
+  }
+}
+
+export async function saveMyCategories(
+  pb: PocketBase,
+  categories: string[]
+): Promise<void> {
+  const userId = pb.authStore.model?.id;
+  if (!userId) return;
+  const value = categories.join(', ');
+  try {
+    const rec = await pb.collection('cashback_prefs').getFirstListItem<CashbackPrefs>(
+      `user = "${userId}"`
+    );
+    await pb.collection('cashback_prefs').update(rec.id, { my_categories: value });
+  } catch {
+    await pb.collection('cashback_prefs').create({
+      my_categories: value,
+      user: userId,
+    });
+  }
 }
