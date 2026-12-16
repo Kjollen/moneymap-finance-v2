@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import PocketBase from 'pocketbase';
+import pb from '../lib/pocketbase';
+import { useAuth } from '../contexts/AuthContext';
 import {
   POPULAR_CASHBACK_CATEGORIES,
   getMyCategories,
@@ -8,12 +9,12 @@ import {
 } from '../lib/cashbacks';
 
 interface Props {
-  pb: PocketBase;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export default function MyCategories({ pb, onClose, onSaved }: Props) {
+export default function MyCategories({ onClose, onSaved }: Props) {
+  const { user } = useAuth();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,7 +30,7 @@ export default function MyCategories({ pb, onClose, onSaved }: Props) {
     const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [pb, onClose]);
+  }, [onClose]);
 
   const toggle = (cat: string) => {
     const next = new Set(selected);
@@ -61,9 +62,7 @@ export default function MyCategories({ pb, onClose, onSaved }: Props) {
               Отметьте категории, которые вам важны — они будут подсвечиваться в кэшбэках
             </p>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500 text-xl">
-            ×
-          </button>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500 text-xl">×</button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
@@ -80,8 +79,8 @@ export default function MyCategories({ pb, onClose, onSaved }: Props) {
                     onClick={() => toggle(cat)}
                     className={`px-3 py-1.5 rounded-full text-sm font-medium transition border ${
                       isSelected
-                        ? 'bg-violet-600 text-white border-violet-600'
-                        : 'bg-white text-gray-700 border-gray-200 hover:border-violet-300'
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-gray-700 border-gray-200 hover:border-emerald-300'
                     }`}
                   >
                     {isSelected && '✓ '}{cat}
@@ -96,7 +95,7 @@ export default function MyCategories({ pb, onClose, onSaved }: Props) {
               <div className="text-xs text-gray-500 mb-2">Выбрано: {selected.size}</div>
               <div className="flex flex-wrap gap-1.5">
                 {Array.from(selected).sort().map(cat => (
-                  <span key={cat} className="px-2 py-0.5 rounded-full text-xs bg-violet-100 text-violet-700">
+                  <span key={cat} className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-700">
                     {cat}
                   </span>
                 ))}
@@ -115,7 +114,7 @@ export default function MyCategories({ pb, onClose, onSaved }: Props) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="flex-1 rounded-xl bg-violet-600 py-2.5 font-medium text-white hover:bg-violet-700 transition disabled:opacity-50"
+            className="flex-1 rounded-xl bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-700 transition disabled:opacity-50"
           >
             {saving ? 'Сохранение...' : 'Сохранить'}
           </button>
