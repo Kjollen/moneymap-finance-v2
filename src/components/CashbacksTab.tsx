@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import PocketBase from 'pocketbase';
+import pb from '../lib/pocketbase';
+import { useAuth } from '../contexts/AuthContext';
 import {
   Cashback,
   getMonthKey,
   getCashbacks,
   deleteCashback,
-  parseCategories,
   getMyCategoriesSet,
   getMyCategories,
 } from '../lib/cashbacks';
@@ -14,11 +14,8 @@ import CashbackCard from './CashbackCard';
 import CashbackForm from './CashbackForm';
 import MyCategories from './MyCategories';
 
-interface Props {
-  pb: PocketBase;
-}
-
-export default function CashbacksTab({ pb }: Props) {
+export default function CashbacksTab() {
+  const { user } = useAuth();
   const [month, setMonth] = useState(getMonthKey(new Date()));
   const [items, setItems] = useState<Cashback[]>([]);
   const [myCategoriesRaw, setMyCategoriesRaw] = useState('');
@@ -50,7 +47,7 @@ export default function CashbacksTab({ pb }: Props) {
     try {
       await deleteCashback(pb, id);
       setItems(prev => prev.filter(c => c.id !== id));
-    } catch (e) {
+    } catch {
       alert('Ошибка удаления');
     }
   };
@@ -66,7 +63,6 @@ export default function CashbacksTab({ pb }: Props) {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6">
-      {/* Шапка */}
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Кэшбэки</h1>
@@ -77,11 +73,10 @@ export default function CashbacksTab({ pb }: Props) {
         <MonthSwitcher month={month} onChange={setMonth} />
       </div>
 
-      {/* Кнопки действий */}
       <div className="flex gap-2 mb-5">
         <button
           onClick={openCreate}
-          className="flex-1 rounded-xl bg-violet-600 text-white py-2.5 font-medium hover:bg-violet-700 transition flex items-center justify-center gap-2"
+          className="flex-1 rounded-xl bg-emerald-600 text-white py-2.5 font-medium hover:bg-emerald-700 transition flex items-center justify-center gap-2"
         >
           <span className="text-lg">+</span> Добавить кэшбэк
         </button>
@@ -91,14 +86,13 @@ export default function CashbacksTab({ pb }: Props) {
         >
           ⚙️ Мои категории
           {mySet.size > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-violet-100 text-violet-700 text-xs font-semibold">
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-semibold">
               {mySet.size}
             </span>
           )}
         </button>
       </div>
 
-      {/* Список */}
       {loading ? (
         <div className="text-center text-gray-500 py-12">Загрузка...</div>
       ) : items.length === 0 ? (
@@ -112,7 +106,7 @@ export default function CashbacksTab({ pb }: Props) {
           </div>
           <button
             onClick={openCreate}
-            className="rounded-xl bg-violet-600 text-white px-5 py-2 font-medium hover:bg-violet-700 transition"
+            className="rounded-xl bg-emerald-600 text-white px-5 py-2 font-medium hover:bg-emerald-700 transition"
           >
             + Добавить первый кэшбэк
           </button>
@@ -131,10 +125,8 @@ export default function CashbacksTab({ pb }: Props) {
         </div>
       )}
 
-      {/* Модалки */}
       {showForm && (
         <CashbackForm
-          pb={pb}
           cashback={editing}
           currentMonth={month}
           onClose={() => { setShowForm(false); setEditing(null); }}
@@ -143,9 +135,7 @@ export default function CashbacksTab({ pb }: Props) {
       )}
       {showPrefs && (
         <MyCategories
-          pb={pb}
-          onClose={() => setShowPrefs(false)}
-          onSaved={() => { setShowPrefs(false); load(); }}
+          onClose={() => { setShowPrefs(false); load(); }}
         />
       )}
     </div>
