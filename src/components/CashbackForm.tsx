@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { Cashback, BANKS, STORES, getEntities, getMonthKey, isStoreName } from '../lib/cashbacks';
+import { Cashback, BANKS, STORES, getEntities, getMonthKey, isStoreName, getEntityColor, getEntityLetter } from '../lib/cashbacks';
 
 interface Props {
   cashback?: Cashback | null;
@@ -54,9 +54,14 @@ export default function CashbackForm({ cashback, month, onSave, onCancel }: Prop
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">{type === 'bank' ? 'Банк' : 'Магазин'}</label>
-            <select value={currentName} onChange={e => setCurrentName(e.target.value)} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500">
-              {currentList.map(e => <option key={e.name} value={e.name}>{e.icon} {e.name}</option>)}
-            </select>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full text-white font-bold shrink-0" style={{ backgroundColor: getEntityColor(currentName) }}>
+                {getEntityLetter(currentName)}
+              </span>
+              <select value={currentName} onChange={e => setCurrentName(e.target.value)} className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500">
+                {currentList.map(e => <option key={e.name} value={e.name}>{e.name}</option>)}
+              </select>
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Категории (через запятую)</label>
