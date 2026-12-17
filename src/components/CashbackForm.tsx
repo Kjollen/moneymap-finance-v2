@@ -1,167 +1,220 @@
-import { useState, useEffect } from 'react';
-import pb from '../lib/pocketbase';
-import { useAuth } from '../contexts/AuthContext';
-import { Cashback, BANKS } from '../lib/cashbacks';
+import React, { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
+import {
+  Cashback,
+  BANKS,
+  STORES,
+  getEntities,
+  getMonthKey,
+} from '../lib/cashbacks';
 
-interface Props {
+interface CashbackFormProps {
   cashback?: Cashback | null;
-  currentMonth: string;
-  onClose: () => void;
-  onSaved: () => void;
+  month: string;
+  onSave: (data: Partial<Cashback>) => void;
+  onCancel: () => void;
 }
 
-export default function CashbackForm({ cashback, currentMonth, onClose, onSaved }: Props) {
-  const { user } = useAuth();
-  const [bank, setBank] = useState(cashback?.bank ?? BANKS[0].name);
-  const [month, setMonth] = useState(cashback?.month ?? currentMonth);
-  const [categories, setCategories] = useState(cashback?.categories ?? '');
-  const [rate, setRate] = useState(cashback?.rate?.toString() ?? '5');
-  const [maxBonus, setMaxBonus] = useState(cashback?.max_bonus?.toString() ?? '');
-  const [conditions, setConditions] = useState(cashback?.conditions ?? '');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
+export default function CashbackForm({
+  cashback,
+  month,
+  onSave,
+  onCancel,
+}: CashbackFormProps) {
   const isEdit = !!cashback;
 
+  const [type, setType] = useState<'bank' | 'store'>(
+    cashback?.type ?? 'bank'
+  );
+  const [bank, setBank] = useState(cashback?.bank ?? BANKS[0].name);
+  const [storeName, setStoreName] = useState(
+    cashback?.store_name ?? STORES[0].name
+  );
+  const [categories, setCategories] = useState(
+    cashback?.categories ?? ''
+  );
+  const [percent, setPercent] = useState(
+    cashback?.percent?.toString() ?? ''
+  );
+  const [limit, setLimit] = useState(
+    cashback?.limit ? cashback.limit.toString() : ''
+  );
+  const [conditions, setConditions] = useState(
+    cashback?.conditions ?? ''
+  );
+
   useEffect(() => {
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [onClose]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-
-    const data = {
-      bank,
-      month,
-      categories: categories.trim(),
-      rate: parseFloat(rate.replace(',', '.')) || 0,
-      max_bonus: maxBonus ? parseFloat(maxBonus.replace(',', '.')) : undefined,
-      conditions: conditions.trim() || undefined,
-    };
-
-    try {
-      if (isEdit && cashback) {
-        await pb.collection('cashbacks').update(cashback.id, data);
-      } else {
-        await pb.collection('cashbacks').create({ ...data, user: user?.id });
-      }
-      onSaved();
-    } catch (err: any) {
-      setError(err?.message || 'Ошибка сохранения');
-    } finally {
-      setLoading(false);
+    // Сбросить выбор при смене типа, если текущий банк/магазин не из нового списка
+    const list = getEntities(type);
+    if (type === 'bank' && !BANKS.find(b => b.name === bank)) {
+      setBank(BANKS[0].name);
     }
+    if (type === 'store' && !STORES.find(s => s.name === storeName)) {
+      setStoreName(STORES[0].name);
+    }
+  }, [type]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const pct = parseFloat(percent);
+    if (!percent || isNaN(pct) || pct <= 0) {
+      alert('Введите корректный процент');
+      return;
+    }
+    onSave({
+      bank: type === 'bank' ? bank : '',
+      store_name: type === 'store' ? storeName : undefined,
+      type,
+      categories: categories.trim(),
+      percent: pct,
+      limit: limit ? parseFloat(limit) : 0,
+      conditions: conditions.trim(),
+      month: month || getMonthKey(new Date()),
+    });
   };
 
+  const currentList = getEntities(type);
+  const currentName = type === 'bank' ? bank : storeName;
+  const setCurrentName = type === 'bank' ? setBank : setStoreName;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-         onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
-           onClick={e => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between rounded-t-2xl">
-          <h2 className="text-lg font-semibold text-gray-900">
-            {isEdit ? 'Редактировать кэшбэк' : 'Новый кэшбэк'}
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-2xl shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-4 border-b">
+          <h2 className="text-lg font-semibold">
+            {isEdit ? 'Изменить кэшбэк' : 'Новый кэшбэк'}
           </h2>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-500 text-xl">×</button>
+          <button
+            onClick={onCancel}
+            className="p-1 hover:bg-gray-100 rounded"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {error && (
-            <div className="bg-red-50 text-red-700 text-sm rounded-lg px-3 py-2">{error}</div>
-          )}
-
+        <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          {/* Тип: Банк / Магазин */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Банк</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Тип
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setType('bank')}
+                className={`flex-1 py-2 px-3 rounded-lg border text-sm font-medium transition ${
+                  type === 'bank'
+                    ? 'bg-emerald-500 text-white border-emerald-500'
+                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                🏦 Банк
+              </button>
+              <button
+                type="button"
+                onClick={() => setType('store')}
+                className={`flex-1 py-2 px-3 rounded-lg border text-sm font-medium transition ${
+                  type === 'store'
+                    ? 'bg-emerald-500 text-white border-emerald-500'
+                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                🛒 Магазин
+              </button>
+            </div>
+          </div>
+
+          {/* Выбор банка/магазина */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              {type === 'bank' ? 'Банк' : 'Магазин'}
+            </label>
             <select
-              value={bank}
-              onChange={e => setBank(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              value={currentName}
+              onChange={e => setCurrentName(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
             >
-              {BANKS.map(b => (
-                <option key={b.name} value={b.name}>{b.icon} {b.name}</option>
+              {currentList.map(e => (
+                <option key={e.name} value={e.name}>
+                  {e.icon} {e.name}
+                </option>
               ))}
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Месяц</label>
-            <input
-              type="month"
-              value={month}
-              onChange={e => setMonth(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Ставка, %</label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={rate}
-                onChange={e => setRate(e.target.value)}
-                placeholder="5"
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Максимум бонусов, ₽</label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={maxBonus}
-                onChange={e => setMaxBonus(e.target.value)}
-                placeholder="1000"
-                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
-          </div>
-
+          {/* Категории */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Категории <span className="text-gray-400 font-normal">(через запятую)</span>
+              Категории (через запятую)
             </label>
             <input
               type="text"
               value={categories}
               onChange={e => setCategories(e.target.value)}
               placeholder="Аптеки, Такси, Детские товары"
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
             />
           </div>
 
+          {/* Процент */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Условия <span className="text-gray-400 font-normal">(необязательно)</span>
+              Процент кэшбэка
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={percent}
+              onChange={e => setPercent(e.target.value)}
+              placeholder="5"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+            />
+          </div>
+
+          {/* Лимит */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Лимит в месяц (₽, необязательно)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={limit}
+              onChange={e => setLimit(e.target.value)}
+              placeholder="1000"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+            />
+          </div>
+
+          {/* Условия */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Условия (необязательно)
             </label>
             <textarea
               value={conditions}
               onChange={e => setConditions(e.target.value)}
               placeholder="Только через приложение, до 15 числа..."
               rows={2}
-              className="w-full rounded-xl border border-gray-200 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
             />
           </div>
 
+          {/* Кнопки */}
           <div className="flex gap-2 pt-2">
             <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-xl border border-gray-200 py-2.5 font-medium text-gray-700 hover:bg-gray-50 transition"
+              type="submit"
+              className="flex-1 py-2 px-4 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 font-medium"
             >
-              Отмена
+              {isEdit ? 'Сохранить' : 'Добавить'}
             </button>
             <button
-              type="submit"
-              disabled={loading || !categories.trim() || !rate}
-              className="flex-1 rounded-xl bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-700 transition disabled:opacity-50"
+              type="button"
+              onClick={onCancel}
+              className="flex-1 py-2 px-4 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-medium"
             >
-              {loading ? 'Сохранение...' : 'Сохранить'}
+              Отмена
             </button>
           </div>
         </form>
