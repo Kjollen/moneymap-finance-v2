@@ -1,23 +1,16 @@
-// Типы для кэшбэков
 export interface Cashback {
   id: string;
-  bank: string;
-  store_name?: string;       // для магазинов
-  type?: 'bank' | 'store';   // дефолт 'bank' для старых записей
+  bank: string;        // название банка ИЛИ магазина
   categories: string;
-  percent: number;
-  limit: number;
+  rate: number;        // процент
+  max_bonus: number;   // лимит ₽
   conditions: string;
-  month: string;             // формат YYYY-MM
+  month: string;
+  user?: string;
   created?: string;
   updated?: string;
 }
 
-export interface CashbackPrefs {
-  myCategories: string[];
-}
-
-// Банки
 export const BANKS = [
   { name: 'Сбербанк', icon: '🟢' },
   { name: 'Т-Банк', icon: '🟡' },
@@ -33,7 +26,6 @@ export const BANKS = [
   { name: 'Промсвязьбанк', icon: '🏦' },
 ];
 
-// Магазины
 export const STORES = [
   { name: 'Пятёрочка', icon: '🛒' },
   { name: 'Перекрёсток', icon: '🛍️' },
@@ -41,7 +33,7 @@ export const STORES = [
   { name: 'Вкусвилл', icon: '🥦' },
   { name: 'Лента', icon: '🔵' },
   { name: 'Ашан', icon: '🛒' },
-  { name: 'О\'КЕЙ', icon: '✅' },
+  { name: "О'КЕЙ", icon: '✅' },
   { name: 'Глобус', icon: '🌍' },
   { name: 'Метро', icon: '🏬' },
   { name: 'Дикси', icon: '🛒' },
@@ -52,81 +44,47 @@ export const STORES = [
   { name: 'Монетка', icon: '🪙' },
 ];
 
-// Получить список сущностей по типу
+export function isStoreName(name: string): boolean {
+  return STORES.some(s => s.name === name);
+}
 export function getEntities(type: 'bank' | 'store') {
   return type === 'bank' ? BANKS : STORES;
 }
-
-// Получить название сущности
+export function getEntityType(cb: Cashback): 'bank' | 'store' {
+  return isStoreName(cb.bank) ? 'store' : 'bank';
+}
 export function getEntityName(cb: Cashback): string {
-  if (cb.type === 'store' && cb.store_name) return cb.store_name;
   return cb.bank;
 }
-
-// Получить иконку сущности
 export function getEntityIcon(cb: Cashback): string {
-  const list = cb.type === 'store' ? STORES : BANKS;
-  const name = cb.type === 'store' ? cb.store_name : cb.bank;
-  const found = list.find(e => e.name === name);
-  return found?.icon ?? '💳';
+  const list = isStoreName(cb.bank) ? STORES : BANKS;
+  return list.find(e => e.name === cb.bank)?.icon ?? '💳';
 }
-
-// Получить месяц в формате YYYY-MM из даты
 export function getMonthKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
-
-// Форматировать месяц для отображения
 export function formatMonth(monthKey: string): string {
   const [y, m] = monthKey.split('-').map(Number);
-  const months = [
-    'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
-  ];
+  const months = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   return `${months[m - 1]} ${y}`;
 }
-
-// Сдвинуть месяц на +1 или -1
 export function shiftMonth(monthKey: string, delta: number): string {
   const [y, m] = monthKey.split('-').map(Number);
-  const date = new Date(y, m - 1 + delta, 1);
-  return getMonthKey(date);
+  return getMonthKey(new Date(y, m - 1 + delta, 1));
 }
-
-// Парсить категории из строки
 export function parseCategories(str: string): string[] {
-  return str
-    .split(',')
-    .map(s => s.trim())
-    .filter(s => s.length > 0);
+  return str.split(',').map(s => s.trim()).filter(Boolean);
 }
-
-// Анализ выгодности: для каждой категории считаем сколько кэшбэков её предлагают
-// и какой максимальный процент
 export interface CategoryStats {
-  count: number;         // сколько кэшбэков предлагают эту категорию
-  maxPercent: number;    // максимальный процент по этой категории
-  isBest: boolean;       // является ли этот кэшбэк лучшим по категории
-  isExclusive: boolean;  // категория только в этом кэшбэке
+  count: number; maxPercent: number; isBest: boolean; isExclusive: boolean;
 }
-
-export function analyzeCategory(
-  categoryName: string,
-  cashbackPercent: number,
-  allCashbacks: Cashback[]
-): CategoryStats {
-  const matching = allCashbacks.filter(cb =>
-    parseCategories(cb.categories)
-      .some(c => c.toLowerCase() === categoryName.toLowerCase())
-  );
-  const count = matching.length;
-  const maxPercent = Math.max(...matching.map(cb => cb.percent));
+export function analyzeCategory(name: string, myRate: number, all: Cashback[]): CategoryStats {
+  const matching = all.filter(cb => parseCategories(cb.categories).some(c => c.toLowerCase() === name.toLowerCase()));
+  const maxPercent = matching.length ? Math.max(...matching.map(cb => cb.rate)) : myRate;
   return {
-    count,
+    count: matching.length,
     maxPercent,
-    isBest: cashbackPercent >= maxPercent && count > 0,
-    isExclusive: count === 1,
+    isBest: myRate >= maxPercent && matching.length > 0,
+    isExclusive: matching.length === 1,
   };
 }
