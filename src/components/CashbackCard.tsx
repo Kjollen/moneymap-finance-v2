@@ -1,99 +1,107 @@
+import React from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import {
-  Cashback, BANK_MAP, parseCategories,
-  hasMyCategory, normalizeCategory,
+  Cashback,
+  parseCategories,
+  analyzeCategory,
+  getEntityName,
+  getEntityIcon,
 } from '../lib/cashbacks';
 
-interface Props {
+interface CashbackCardProps {
   cashback: Cashback;
-  myCategories: Set<string>; // нормализованные
-  onEdit: (c: Cashback) => void;
-  onDelete: (id: string) => void;
+  allCashbacks: Cashback[];
+  onEdit: () => void;
+  onDelete: () => void;
 }
 
-export default function CashbackCard({ cashback, myCategories, onEdit, onDelete }: Props) {
-  const bank = BANK_MAP[cashback.bank] ?? { icon: '🏦', color: '#6B7280' };
+export default function CashbackCard({
+  cashback,
+  allCashbacks,
+  onEdit,
+  onDelete,
+}: CashbackCardProps) {
+  const entityName = getEntityName(cashback);
+  const entityIcon = getEntityIcon(cashback);
   const categories = parseCategories(cashback.categories);
-  const hasMatch = hasMyCategory(categories, myCategories);
+
+  // Цвет рамки: зелёный для магазинов, жёлтый для банков
+  const borderColor = cashback.type === 'store' ? 'border-green-400' : 'border-yellow-400';
 
   return (
-    <div
-      className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4
-                 flex flex-col gap-3 relative overflow-hidden"
-      style={{ borderLeft: `4px solid ${bank.color}` }}
-    >
-      {/* Шапка: банк + ставка */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"
-            style={{ backgroundColor: `${bank.color}1A` }}
-          >
-            {bank.icon}
-          </div>
-          <div className="min-w-0">
-            <div className="font-semibold text-gray-900 truncate">{cashback.bank}</div>
-            <div className="text-xs text-gray-500">
-              {cashback.max_bonus ? `до ${cashback.max_bonus.toLocaleString('ru-RU')} ₽` : 'без лимита'}
-            </div>
+    <div className={`bg-white rounded-xl shadow-sm border-2 ${borderColor} p-4 hover:shadow-md transition`}>
+      {/* Шапка: иконка + название + процент */}
+      <div className="flex items-start justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl">{entityIcon}</span>
+          <div>
+            <h3 className="font-semibold text-gray-900">{entityName}</h3>
+            {cashback.limit > 0 && (
+              <p className="text-xs text-gray-500">
+                Лимит: {cashback.limit.toLocaleString('ru-RU')} ₽/мес
+              </p>
+            )}
           </div>
         </div>
-        <div
-          className="px-2.5 py-1 rounded-lg font-bold text-sm shrink-0"
-          style={{ backgroundColor: `${bank.color}1A`, color: bank.color }}
-        >
-          {cashback.rate}%
+        <div className="text-right">
+          <span className="text-2xl font-bold text-emerald-600">{cashback.percent}%</span>
         </div>
       </div>
 
-      {/* Категории */}
-      <div className="flex flex-wrap gap-1.5">
-        {categories.map((cat, i) => {
-          const isMine = myCategories.has(normalizeCategory(cat));
-          return (
-            <span
-              key={i}
-              className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                isMine
-                  ? 'bg-violet-100 text-violet-700'
-                  : 'bg-gray-100 text-gray-600'
-              }`}
-            >
-              {isMine && '⭐ '}{cat}
-            </span>
-          );
-        })}
-      </div>
+      {/* Категории с подсветкой */}
+      {categories.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {categories.map((cat) => {
+            const stats = analyzeCategory(cat, cashback.percent, allCashbacks);
+            let badgeClass = 'bg-gray-100 text-gray-700'; // обычный
+            
+            if (stats.isExclusive) {
+              badgeClass = 'bg-emerald-100 text-emerald-700 font-medium'; // эксклюзив
+            } else if (stats.isBest && stats.count > 1) {
+              badgeClass = 'bg-yellow-100 text-yellow-700 font-medium'; // лучший процент
+            }
 
-      {/* Условия */}
-      {cashback.conditions && (
-        <div className="text-xs text-gray-500 bg-amber-50 rounded-lg px-2.5 py-1.5">
-          ⚠️ {cashback.conditions}
+            return (
+              <span
+                key={cat}
+                className={`px-2 py-1 rounded text-xs ${badgeClass}`}
+                title={
+                  stats.isExclusive
+                    ? 'Только здесь'
+                    : stats.isBest
+                    ? `Лучший процент: ${stats.maxPercent}%`
+                    : `Ещё в ${stats.count - 1} кэшбэках`
+                }
+              >
+                {cat}
+                {stats.isExclusive && ' ⭐'}
+                {stats.isBest && !stats.isExclusive && ' 🔥'}
+              </span>
+            );
+          })}
         </div>
       )}
 
-      {/* Индикатор совпадения + действия */}
-      <div className="flex items-center justify-between pt-1 border-t border-gray-50">
-        {hasMatch ? (
-          <span className="text-xs font-semibold text-violet-600">
-            🔥 Совпадает с вашими категориями
-          </span>
-        ) : (
-          <span />
-        )}
-        <div className="flex gap-1">
-          <button
-            onClick={() => onEdit(cashback)}
-            className="text-xs text-gray-500 hover:text-violet-600 px-2 py-1 rounded-lg hover:bg-gray-50 transition"
-          >
-            ✏️ Изменить
-          </button>
-          <button
-            onClick={() => onDelete(cashback.id)}
-            className="text-xs text-gray-500 hover:text-red-500 px-2 py-1 rounded-lg hover:bg-gray-50 transition"
-          >
-            🗑
-          </button>
-        </div>
+      {/* Условия */}
+      {cashback.conditions && (
+        <p className="text-xs text-gray-500 mb-3 italic">{cashback.conditions}</p>
+      )}
+
+      {/* Кнопки действий */}
+      <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+        <button
+          onClick={onEdit}
+          className="flex items-center gap-1 text-xs text-gray-600 hover:text-emerald-600 transition"
+        >
+          <Pencil className="w-3 h-3" />
+          Изменить
+        </button>
+        <button
+          onClick={onDelete}
+          className="flex items-center gap-1 text-xs text-gray-600 hover:text-red-600 transition"
+        >
+          <Trash2 className="w-3 h-3" />
+        </button>
       </div>
     </div>
   );
