@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
-import { pb } from '../lib/pocketbase';
+import  pb  from '../lib/pocketbase';
 import {
   Cashback,
   getMonthKey,
