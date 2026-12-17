@@ -24,7 +24,7 @@ export const BANKS = [
   { name: 'Почта Банк', color: '#003DA5' },
   { name: 'Совкомбанк', color: '#1A2B88' },
   { name: 'Промсвязьбанк', color: '#009345' },
-];
+].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
 export const STORES = [
   { name: 'Пятёрочка', color: '#D6001C' },
@@ -42,7 +42,7 @@ export const STORES = [
   { name: 'Чижик', color: '#FFDD2D' },
   { name: 'Семья', color: '#00A651' },
   { name: 'Монетка', color: '#005BA1' },
-];
+].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
 export function isStoreName(name: string): boolean {
   return STORES.some(s => s.name === name);
