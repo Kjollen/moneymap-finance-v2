@@ -1,166 +1,132 @@
-import PocketBase from 'pocketbase';
-
-// === Типы ===
-
+// Типы для кэшбэков
 export interface Cashback {
   id: string;
   bank: string;
-  month: string; // YYYY-MM
-  categories: string; // "Аптеки, Такси"
-  rate: number;
-  max_bonus?: number;
-  conditions?: string;
-  user: string;
-  created: string;
-  updated: string;
+  store_name?: string;       // для магазинов
+  type?: 'bank' | 'store';   // дефолт 'bank' для старых записей
+  categories: string;
+  percent: number;
+  limit: number;
+  conditions: string;
+  month: string;             // формат YYYY-MM
+  created?: string;
+  updated?: string;
 }
 
 export interface CashbackPrefs {
-  id: string;
-  my_categories: string; // "Аптеки, Такси"
-  user: string;
+  myCategories: string[];
 }
 
-export interface BankConfig {
-  name: string;
-  icon: string;
-  color: string;
+// Банки
+export const BANKS = [
+  { name: 'Сбербанк', icon: '🟢' },
+  { name: 'Т-Банк', icon: '🟡' },
+  { name: 'Альфабанк', icon: '🔴' },
+  { name: 'Альфабанк (Апельсин)', icon: '🟠' },
+  { name: 'Газпромбанк', icon: '🔵' },
+  { name: 'ВТБ', icon: '🔷' },
+  { name: 'Райффайзен', icon: '🟣' },
+  { name: 'Открытие', icon: '🟤' },
+  { name: 'Россельхозбанк', icon: '🌾' },
+  { name: 'Почта Банк', icon: '📮' },
+  { name: 'Совкомбанк', icon: '⚫' },
+  { name: 'Промсвязьбанк', icon: '🏦' },
+];
+
+// Магазины
+export const STORES = [
+  { name: 'Пятёрочка', icon: '🛒' },
+  { name: 'Перекрёсток', icon: '🛍️' },
+  { name: 'Магнит', icon: '🏪' },
+  { name: 'Вкусвилл', icon: '🥦' },
+  { name: 'Лента', icon: '🔵' },
+  { name: 'Ашан', icon: '🛒' },
+  { name: 'О\'КЕЙ', icon: '✅' },
+  { name: 'Глобус', icon: '🌍' },
+  { name: 'Метро', icon: '🏬' },
+  { name: 'Дикси', icon: '🛒' },
+  { name: 'Бристоль', icon: '🍷' },
+  { name: 'Красное&Белое', icon: '🍾' },
+  { name: 'Чижик', icon: '🐦' },
+  { name: 'Семья', icon: '👨‍👩‍👧' },
+  { name: 'Монетка', icon: '🪙' },
+];
+
+// Получить список сущностей по типу
+export function getEntities(type: 'bank' | 'store') {
+  return type === 'bank' ? BANKS : STORES;
 }
 
-// === Константы ===
+// Получить название сущности
+export function getEntityName(cb: Cashback): string {
+  if (cb.type === 'store' && cb.store_name) return cb.store_name;
+  return cb.bank;
+}
 
-export const BANKS: BankConfig[] = [
-  { name: 'Сбербанк', icon: '🟢', color: '#21A038' },
-  { name: 'Т-Банк', icon: '🟡', color: '#FFDD2D' },
-  { name: 'Альфабанк', icon: '🔴', color: '#EF3124' },
-  { name: 'Альфабанк (Апельсин)', icon: '🟠', color: '#FF7E00' },
-  { name: 'Газпромбанк', icon: '🔵', color: '#003DA5' },
-];
+// Получить иконку сущности
+export function getEntityIcon(cb: Cashback): string {
+  const list = cb.type === 'store' ? STORES : BANKS;
+  const name = cb.type === 'store' ? cb.store_name : cb.bank;
+  const found = list.find(e => e.name === name);
+  return found?.icon ?? '💳';
+}
 
-export const BANK_MAP: Record<string, BankConfig> = BANKS.reduce(
-  (acc, b) => ({ ...acc, [b.name]: b }),
-  {} as Record<string, BankConfig>
-);
-
-// Популярные категории кэшбэка — для модалки «Мои категории»
-export const POPULAR_CASHBACK_CATEGORIES: string[] = [
-  'Аптеки', 'Такси', 'Супермаркеты', 'Рестораны и кафе',
-  'АЗС', 'Детские товары', 'Красота и здоровье', 'Одежда и обувь',
-  'Развлечения', 'Подписки', 'ЖКХ', 'Общественный транспорт',
-  'Товары для дома', 'Спорт', 'Зоотовары', 'Путешествия',
-  'Электроника', 'Фастфуд', 'Кофейни', 'Книги',
-];
-
-// === Утилиты ===
-
+// Получить месяц в формате YYYY-MM из даты
 export function getMonthKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   return `${y}-${m}`;
 }
 
-export function formatMonth(key: string): string {
-  const [y, m] = key.split('-');
+// Форматировать месяц для отображения
+export function formatMonth(monthKey: string): string {
+  const [y, m] = monthKey.split('-').map(Number);
   const months = [
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
   ];
-  return `${months[parseInt(m, 10) - 1]} ${y}`;
+  return `${months[m - 1]} ${y}`;
 }
 
-export function shiftMonth(key: string, delta: number): string {
-  const [y, m] = key.split('-').map(Number);
-  return getMonthKey(new Date(y, m - 1 + delta, 1));
+// Сдвинуть месяц на +1 или -1
+export function shiftMonth(monthKey: string, delta: number): string {
+  const [y, m] = monthKey.split('-').map(Number);
+  const date = new Date(y, m - 1 + delta, 1);
+  return getMonthKey(date);
 }
 
-export function parseCategories(raw: string): string[] {
-  return raw.split(',').map(c => c.trim()).filter(c => c.length > 0);
+// Парсить категории из строки
+export function parseCategories(str: string): string[] {
+  return str
+    .split(',')
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
 }
 
-export function normalizeCategory(cat: string): string {
-  return cat.trim().toLowerCase();
+// Анализ выгодности: для каждой категории считаем сколько кэшбэков её предлагают
+// и какой максимальный процент
+export interface CategoryStats {
+  count: number;         // сколько кэшбэков предлагают эту категорию
+  maxPercent: number;    // максимальный процент по этой категории
+  isBest: boolean;       // является ли этот кэшбэк лучшим по категории
+  isExclusive: boolean;  // категория только в этом кэшбэке
 }
 
-// Возвращает множество нормализованных «моих» категорий
-export function getMyCategoriesSet(myCategoriesRaw: string): Set<string> {
-  return new Set(parseCategories(myCategoriesRaw).map(normalizeCategory));
-}
-
-// Есть ли в списке категорий кэшбэка совпадение с «моими»
-export function hasMyCategory(categories: string[], mySet: Set<string>): boolean {
-  return categories.some(c => mySet.has(normalizeCategory(c)));
-}
-
-// === PocketBase: кэшбэки ===
-
-export function getCashbacks(pb: PocketBase, month: string): Promise<Cashback[]> {
-  return pb.collection('cashbacks').getFullList<Cashback>({
-    filter: `month = "${month}" && user = "${pb.authStore.model?.id}"`,
-    sort: '-created',
-  });
-}
-
-export function createCashback(
-  pb: PocketBase,
-  data: {
-    bank: string;
-    month: string;
-    categories: string;
-    rate: number;
-    max_bonus?: number;
-    conditions?: string;
-  }
-): Promise<Cashback> {
-  return pb.collection('cashbacks').create<Cashback>({
-    ...data,
-    user: pb.authStore.model?.id,
-  });
-}
-
-export function updateCashback(
-  pb: PocketBase,
-  id: string,
-  data: Partial<Omit<Cashback, 'id' | 'created' | 'updated' | 'user'>>
-): Promise<Cashback> {
-  return pb.collection('cashbacks').update<Cashback>(id, data);
-}
-
-export function deleteCashback(pb: PocketBase, id: string): Promise<void> {
-  return pb.collection('cashbacks').delete(id);
-}
-
-// === PocketBase: настройки «моих категорий» ===
-
-// Одна запись на пользователя; если нет — создаём при первом сохранении
-export async function getMyCategories(pb: PocketBase): Promise<string> {
-  const userId = pb.authStore.model?.id;
-  if (!userId) return '';
-  try {
-    const rec = await pb.collection('cashback_prefs').getFirstListItem<CashbackPrefs>(
-      `user = "${userId}"`
-    );
-    return rec.my_categories || '';
-  } catch {
-    return ''; // записи ещё нет
-  }
-}
-
-export async function saveMyCategories(
-  pb: PocketBase,
-  categories: string[]
-): Promise<void> {
-  const userId = pb.authStore.model?.id;
-  if (!userId) return;
-  const value = categories.join(', ');
-  try {
-    const rec = await pb.collection('cashback_prefs').getFirstListItem<CashbackPrefs>(
-      `user = "${userId}"`
-    );
-    await pb.collection('cashback_prefs').update(rec.id, { my_categories: value });
-  } catch {
-    await pb.collection('cashback_prefs').create({
-      my_categories: value,
-      user: userId,
-    });
-  }
+export function analyzeCategory(
+  categoryName: string,
+  cashbackPercent: number,
+  allCashbacks: Cashback[]
+): CategoryStats {
+  const matching = allCashbacks.filter(cb =>
+    parseCategories(cb.categories)
+      .some(c => c.toLowerCase() === categoryName.toLowerCase())
+  );
+  const count = matching.length;
+  const maxPercent = Math.max(...matching.map(cb => cb.percent));
+  return {
+    count,
+    maxPercent,
+    isBest: cashbackPercent >= maxPercent && count > 0,
+    isExclusive: count === 1,
+  };
 }
