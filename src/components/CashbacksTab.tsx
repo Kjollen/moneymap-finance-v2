@@ -13,14 +13,23 @@ export default function CashbacksTab() {
   const [showForm, setShowForm] = useState(false);
   const [editingCashback, setEditingCashback] = useState<Cashback | null>(null);
 
-  const fetchCashbacks = () => {
-    setLoading(true);
-    pb.collection('cashbacks')
-      .getFullList({ filter: `month = "${month}"`, sort: '-created' })
-      .then(records => setCashbacks(records as unknown as Cashback[]))
-      .catch(err => console.error('Ошибка загрузки:', err))
-      .finally(() => setLoading(false));
-  };
+const fetchCashbacks = () => {
+  setLoading(true);
+  pb.collection('cashbacks')
+    .getFullList({ filter: `month = "${month}"`, sort: '-created' })
+    .then(records => {
+      const sorted = (records as unknown as Cashback[]).sort((a, b) => {
+        // Сначала по алфавиту (банк/магазин)
+        const nameCompare = a.bank.localeCompare(b.bank, 'ru');
+        if (nameCompare !== 0) return nameCompare;
+        // Внутри одного — по убыванию процента
+        return b.rate - a.rate;
+      });
+      setCashbacks(sorted);
+    })
+    .catch(err => console.error('Ошибка загрузки:', err))
+    .finally(() => setLoading(false));
+};
 
   useEffect(() => { fetchCashbacks(); }, [month]);
 
