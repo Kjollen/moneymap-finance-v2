@@ -1,9 +1,9 @@
 export interface Cashback {
   id: string;
-  bank: string;        // название банка ИЛИ магазина
+  bank: string;
   categories: string;
-  rate: number;        // процент
-  max_bonus: number;   // лимит ₽
+  rate: number;
+  max_bonus: number;
   conditions: string;
   month: string;
   user?: string;
@@ -12,36 +12,36 @@ export interface Cashback {
 }
 
 export const BANKS = [
-  { name: 'Сбербанк', icon: '🟢' },
-  { name: 'Т-Банк', icon: '🟡' },
-  { name: 'Альфабанк', icon: '🔴' },
-  { name: 'Альфабанк (Апельсин)', icon: '🟠' },
-  { name: 'Газпромбанк', icon: '🔵' },
-  { name: 'ВТБ', icon: '🔷' },
-  { name: 'Райффайзен', icon: '🟣' },
-  { name: 'Открытие', icon: '🟤' },
-  { name: 'Россельхозбанк', icon: '🌾' },
-  { name: 'Почта Банк', icon: '📮' },
-  { name: 'Совкомбанк', icon: '⚫' },
-  { name: 'Промсвязьбанк', icon: '🏦' },
+  { name: 'Сбербанк', color: '#21A038' },
+  { name: 'Т-Банк', color: '#FFDD2D' },
+  { name: 'Альфабанк', color: '#EF3124' },
+  { name: 'Альфабанк (Апельсин)', color: '#FF6B00' },
+  { name: 'Газпромбанк', color: '#0072CE' },
+  { name: 'ВТБ', color: '#003E7F' },
+  { name: 'Райффайзен', color: '#009C3B' },
+  { name: 'Открытие', color: '#FF7500' },
+  { name: 'Россельхозбанк', color: '#00843D' },
+  { name: 'Почта Банк', color: '#003DA5' },
+  { name: 'Совкомбанк', color: '#1A2B88' },
+  { name: 'Промсвязьбанк', color: '#009345' },
 ];
 
 export const STORES = [
-  { name: 'Пятёрочка', icon: '🛒' },
-  { name: 'Перекрёсток', icon: '🛍️' },
-  { name: 'Магнит', icon: '🏪' },
-  { name: 'Вкусвилл', icon: '🥦' },
-  { name: 'Лента', icon: '🔵' },
-  { name: 'Ашан', icon: '🛒' },
-  { name: "О'КЕЙ", icon: '✅' },
-  { name: 'Глобус', icon: '🌍' },
-  { name: 'Метро', icon: '🏬' },
-  { name: 'Дикси', icon: '🛒' },
-  { name: 'Бристоль', icon: '🍷' },
-  { name: 'Красное&Белое', icon: '🍾' },
-  { name: 'Чижик', icon: '🐦' },
-  { name: 'Семья', icon: '👨‍👩‍👧' },
-  { name: 'Монетка', icon: '🪙' },
+  { name: 'Пятёрочка', color: '#D6001C' },
+  { name: 'Перекрёсток', color: '#00B140' },
+  { name: 'Магнит', color: '#D40031' },
+  { name: 'Вкусвилл', color: '#00A651' },
+  { name: 'Лента', color: '#005BA1' },
+  { name: 'Ашан', color: '#EF3124' },
+  { name: "О'КЕЙ", color: '#00A651' },
+  { name: 'Глобус', color: '#6C2C9B' },
+  { name: 'Метро', color: '#005BA1' },
+  { name: 'Дикси', color: '#E30613' },
+  { name: 'Бристоль', color: '#D6001C' },
+  { name: 'Красное&Белое', color: '#C8102E' },
+  { name: 'Чижик', color: '#FFDD2D' },
+  { name: 'Семья', color: '#00A651' },
+  { name: 'Монетка', color: '#005BA1' },
 ];
 
 export function isStoreName(name: string): boolean {
@@ -56,9 +56,11 @@ export function getEntityType(cb: Cashback): 'bank' | 'store' {
 export function getEntityName(cb: Cashback): string {
   return cb.bank;
 }
-export function getEntityIcon(cb: Cashback): string {
-  const list = isStoreName(cb.bank) ? STORES : BANKS;
-  return list.find(e => e.name === cb.bank)?.icon ?? '💳';
+export function getEntityColor(name: string): string {
+  return [...BANKS, ...STORES].find(e => e.name === name)?.color ?? '#6B7280';
+}
+export function getEntityLetter(name: string): string {
+  return name.trim().charAt(0).toUpperCase();
 }
 export function getMonthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -76,10 +78,15 @@ export function parseCategories(str: string): string[] {
   return str.split(',').map(s => s.trim()).filter(Boolean);
 }
 export interface CategoryStats {
-  count: number; maxPercent: number; isBest: boolean; isExclusive: boolean;
+  count: number;
+  maxPercent: number;
+  isBest: boolean;
+  isExclusive: boolean;
 }
 export function analyzeCategory(name: string, myRate: number, all: Cashback[]): CategoryStats {
-  const matching = all.filter(cb => parseCategories(cb.categories).some(c => c.toLowerCase() === name.toLowerCase()));
+  const matching = all.filter(cb =>
+    parseCategories(cb.categories).some(c => c.toLowerCase() === name.toLowerCase())
+  );
   const maxPercent = matching.length ? Math.max(...matching.map(cb => cb.rate)) : myRate;
   return {
     count: matching.length,
